@@ -2,22 +2,90 @@ name: Data
 on:
   schedule:
     - cron: "5 8 * * *"
+permissions:
+  contents: read
 jobs:
   gemfa_export:
     name: GemFA export
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ssh-key: ${{ secrets.DEPLOY_KEY }}
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
       - run: npm ci
       - run: npm run data:download
       - run: npm run data:convert
-      - uses: peter-evans/create-pull-request@v6
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
+          name: data
+          path: data/
+          if-no-files-found: error
+          retention-days: 1
+  pull_request:
+    name: Update pull request
+    needs: gemfa_export
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ssh-key: ${{ secrets.DEPLOY_KEY }}
+      # The artifact comes from a job that runs downloaded content, so it is
+      # extracted with strict checks instead of actions/download-artifact.
+      - name: Extract data artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          artifact_ids=$(gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts?name=data" --jq '.artifacts[].id')
+          if [ "$(echo "$artifact_ids" | wc -w)" -ne 1 ]; then
+            echo "Expected exactly one data artifact" >&2
+            exit 1
+          fi
+          gh api "repos/$REPO/actions/artifacts/$artifact_ids/zip" > "$RUNNER_TEMP/data.zip"
+          rm -rf data
+          mkdir data
+          python3 - "$RUNNER_TEMP/data.zip" data <<'EOF'
+          import re
+          import shutil
+          import stat
+          import sys
+          import zipfile
+
+          archive_path, directory = sys.argv[1:]
+          xml_name = re.compile(r"GemFA_Export_\d{8}_\d{4}\.xml")
+          max_size = 500 * 1024 * 1024
+          with zipfile.ZipFile(archive_path) as archive:
+              entries = archive.infolist()
+              names = sorted(entry.filename for entry in entries)
+              if (
+                  len(names) != 2
+                  or names[1] != "finanzaemter.json"
+                  or not xml_name.fullmatch(names[0])
+              ):
+                  sys.exit(f"Unexpected artifact entries: {names!r}")
+              for entry in entries:
+                  file_type = stat.S_IFMT(entry.external_attr >> 16)
+                  if entry.is_dir() or file_type not in (0, stat.S_IFREG):
+                      sys.exit(f"Not a regular file: {entry.filename!r}")
+                  if entry.file_size > max_size:
+                      sys.exit(f"Too large: {entry.filename!r}")
+              for entry in entries:
+                  with archive.open(entry) as source, open(
+                      f"{directory}/{entry.filename}", "xb"
+                  ) as target:
+                      shutil.copyfileobj(source, target)
+          EOF
+      - uses: peter-evans/create-pull-request@c5a7806660adbe173f04e3e038b0ccdcd758773c # v6.1.0
+        with:
+          add-paths: data
           commit-message: Update GemFA export
           branch: update-gemfa-export
           title: Update GemFA export
