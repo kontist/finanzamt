@@ -110,11 +110,17 @@ async function extractGemfaXml(archive, directory) {
   const readStream = await promisify(zipfile.openReadStream.bind(zipfile))(
     entry
   );
+  const target = path.join(directory, entry.fileName);
+  const partial = `${target}.partial`;
+  try {
+    await pipeline(readStream, fs.createWriteStream(partial, {flags: 'wx'}));
+  } catch (error) {
+    await fs.promises.rm(partial, {force: true});
+    throw error;
+  }
+
   await del('GemFA_*.xml', {cwd: directory});
-  await pipeline(
-    readStream,
-    fs.createWriteStream(path.join(directory, entry.fileName), {flags: 'wx'})
-  );
+  await fs.promises.rename(partial, target);
   return entry.fileName;
 }
 

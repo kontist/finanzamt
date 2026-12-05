@@ -112,7 +112,7 @@ describe('data download', () => {
     const localParts = [];
     const centralParts = [];
     let offset = 0;
-    for (const {name, content, mode = 0o100644} of entries) {
+    for (const {name, content, mode = 0o100644, size} of entries) {
       const nameBuffer = Buffer.from(name);
       const data = Buffer.from(content);
       const local = Buffer.alloc(30);
@@ -120,7 +120,7 @@ describe('data download', () => {
       local.writeUInt16LE(20, 4);
       local.writeUInt32LE(crc32(data), 14);
       local.writeUInt32LE(data.length, 18);
-      local.writeUInt32LE(data.length, 22);
+      local.writeUInt32LE(size ?? data.length, 22);
       local.writeUInt16LE(nameBuffer.length, 26);
       const central = Buffer.alloc(46);
       central.writeUInt32LE(0x02_01_4b_50, 0);
@@ -128,7 +128,7 @@ describe('data download', () => {
       central.writeUInt16LE(20, 6);
       central.writeUInt32LE(crc32(data), 16);
       central.writeUInt32LE(data.length, 20);
-      central.writeUInt32LE(data.length, 24);
+      central.writeUInt32LE(size ?? data.length, 24);
       central.writeUInt16LE(nameBuffer.length, 28);
       central.writeUInt32LE((mode << 16) >>> 0, 38);
       central.writeUInt32LE(offset, 42);
@@ -181,6 +181,14 @@ describe('data download', () => {
       fs.readFileSync(path.join(directory, xmlName), 'utf8'),
       '<GemfaExport/>'
     );
+  });
+
+  it('keeps the previous XML file when extraction fails', async () => {
+    const previous = 'GemFA_Export_20250101_0000.xml';
+    fs.writeFileSync(path.join(directory, previous), 'old');
+    const archive = createZip([{name: xmlName, content: 'x', size: 10}]);
+    await assert.rejects(extractGemfaXml(archive, directory));
+    assert.deepStrictEqual(fs.readdirSync(directory), [previous]);
   });
 
   it('rejects symbolic link entries', async () => {
