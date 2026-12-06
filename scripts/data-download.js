@@ -1,9 +1,10 @@
 'use strict';
+const fs = require('fs').promises;
 const path = require('path');
 const got = require('got');
 const cheerio = require('cheerio');
-const del = require('del');
-const download = require('download');
+const globby = require('globby');
+const AdmZip = require('adm-zip');
 
 const pageUrl =
   'https://www.bzst.de/DE/Service/Behoerdenwegweiser/Finanzamtsuche/finanzamtsuche_node.html';
@@ -17,6 +18,10 @@ const downloadDirectory = path.join(__dirname, '..', 'data');
     .prop('href');
   const downloadUrl = new URL(downloadLink, pageUrl);
 
-  await del('data/GemFA_*.xml');
-  await download(downloadUrl, downloadDirectory, {extract: true});
+  const archive = new AdmZip(await got(downloadUrl).buffer());
+  const oldExports = await globby('GemFA_*.xml', {cwd: downloadDirectory});
+  await Promise.all(
+    oldExports.map((file) => fs.rm(path.join(downloadDirectory, file)))
+  );
+  archive.extractAllTo(downloadDirectory, true);
 })();
