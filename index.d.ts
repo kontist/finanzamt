@@ -19,7 +19,7 @@ declare namespace finanzamt {
 }
 
 // See https://github.com/typescript-eslint/typescript-eslint/issues/1856.
-// eslint-disable-next-line no-redeclare
+// eslint-disable-next-line @typescript-eslint/no-redeclare
 declare const finanzamt: {
   /**
   Get information about a German tax office (*Finanzamt*).

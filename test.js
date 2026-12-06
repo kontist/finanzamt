@@ -1,5 +1,6 @@
 'use strict';
 const assert = require('assert');
+const {it} = require('node:test');
 const finanzamt = require('.');
 
 it('returns information about the Finanzamt Prenzlauer Berg', () => {

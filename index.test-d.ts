@@ -1,5 +1,5 @@
 import {expectType, expectError} from 'tsd';
-import {Finanzamt, Hausanschrift} from './index.js';
+import type {Finanzamt, Hausanschrift} from './index.js';
 import finanzamt = require('.');
 
 const taxOffice = finanzamt('1131');

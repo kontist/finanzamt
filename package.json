@@ -27,30 +27,62 @@
   "scripts": {
     "data:convert": "node scripts/data-convert.js",
     "data:download": "node scripts/data-download.js",
-    "test": "xo && mocha && tsd"
+    "test": "xo && node --test test.js && tsd"
   },
   "devDependencies": {
+    "adm-zip": "^0.6.1",
     "cheerio": "^1.0.0",
-    "del": "^6.0.0",
-    "download": "^8.0.0",
     "globby": "^11.0.1",
-    "got": "^11.3.0",
-    "lodash": "^4.17.20",
-    "mocha": "^10.2.0",
+    "got": "^11.8.6",
+    "lodash": "^4.18.1",
     "tsd": "^0.18.0",
     "write-json-file": "^4.3.0",
     "xml2js": "^0.6.2",
-    "xo": "^0.39.1"
+    "xo": "^0.60.0"
   },
   "engines": {
     "node": ">=18"
   },
   "xo": {
     "envs": [
-      "mocha",
       "node"
     ],
     "space": true,
-    "prettier": true
+    "prettier": true,
+    "overrides": [
+      {
+        "files": "**/*.js",
+        "rules": {
+          "unicorn/no-anonymous-default-export": "off",
+          "unicorn/prefer-module": "off",
+          "unicorn/prefer-node-protocol": "off",
+          "unicorn/prefer-top-level-await": "off"
+        }
+      },
+      {
+        "files": "test.js",
+        "nodeVersion": ">=18.18.0",
+        "rules": {
+          "import/extensions": "off",
+          "prefer-object-has-own": "off"
+        }
+      },
+      {
+        "files": "**/*.ts",
+        "rules": {
+          "@typescript-eslint/consistent-type-definitions": ["error", "interface"]
+        }
+      },
+      {
+        "files": "index.test-d.ts",
+        "rules": {
+          "@typescript-eslint/no-require-imports": "off",
+          "@typescript-eslint/no-unsafe-assignment": "off"
+        }
+      }
+    ]
+  },
+  "prettier": {
+    "trailingComma": "none"
   }
 }
